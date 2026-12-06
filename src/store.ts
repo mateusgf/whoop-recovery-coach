@@ -1,9 +1,12 @@
 // Minimal JSON-file persistence. Good enough for a single user (you);
 // swap for Postgres/SQLite when the app goes multi-user.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { ReadinessReport } from "./coach/readiness.js";
 import type { WhoopCycle, WhoopRecovery, WhoopSleep, WhoopWorkout } from "./whoop/types.js";
 
-const DATA_DIR = "./data";
+const DATA_DIR = fileURLToPath(new URL("../data", import.meta.url));
 
 export interface Tokens {
   access_token: string;
@@ -29,8 +32,21 @@ async function readJson<T>(name: string): Promise<T | null> {
 }
 
 async function writeJson(name: string, value: unknown): Promise<void> {
-  await mkdir(DATA_DIR, { recursive: true });
-  await writeFile(`${DATA_DIR}/${name}`, JSON.stringify(value, null, 2));
+  const path = `${DATA_DIR}/${name}`;
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, JSON.stringify(value, null, 2));
+}
+
+// One saved report per day, so reloading the dashboard doesn't re-call Claude.
+export interface SavedReport {
+  date: string; // YYYY-MM-DD the report is for
+  generated_at: string;
+  model: string;
+  effort: string;
+  duration_ms: number;
+  usage: unknown;
+  thinking: string; // summarized thinking, empty if Claude chose not to think
+  report: ReadinessReport;
 }
 
 export const store = {
@@ -38,4 +54,15 @@ export const store = {
   saveTokens: (t: Tokens) => writeJson("tokens.json", t),
   getSnapshot: () => readJson<WhoopSnapshot>("whoop.json"),
   saveSnapshot: (s: WhoopSnapshot) => writeJson("whoop.json", s),
+  getReport: (date: string) => readJson<SavedReport>(`reports/${date}.json`),
+  saveReport: (r: SavedReport) => writeJson(`reports/${r.date}.json`, r),
+  async listReportDates(): Promise<string[]> {
+    try {
+      const files = await readdir(`${DATA_DIR}/reports`);
+      return files.filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5)).sort();
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw err;
+    }
+  },
 };

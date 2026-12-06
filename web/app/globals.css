@@ -1,0 +1,11 @@
+/* Fragments UI provides tokens and component styles; this file only sets page basics. */
+html {
+  color-scheme: dark; /* native scrollbars and form controls match */
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--fui-bg-primary);
+  color: var(--fui-text-primary);
+}

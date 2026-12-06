@@ -1,0 +1,6 @@
+// Fragments UI seeds: everything else (accents, surfaces, dark mode) is derived from these.
+// This SCSS entry point is what defines the --fui-* CSS variables; the prebuilt ui.css doesn't.
+@use "@fragments-sdk/ui/styles" with (
+  $fui-brand: #2a78d6,
+  $fui-neutral: "stone"
+);
