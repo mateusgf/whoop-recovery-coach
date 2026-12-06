@@ -3,6 +3,7 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import type Anthropic from "@anthropic-ai/sdk";
 import type { ReadinessReport } from "./coach/readiness.js";
 import type { WhoopCycle, WhoopRecovery, WhoopSleep, WhoopWorkout } from "./whoop/types.js";
 
@@ -49,6 +50,16 @@ export interface SavedReport {
   report: ReadinessReport;
 }
 
+// A coach conversation. `messages` is the exact API history (incl. thinking and tool blocks),
+// replayed as-is on the next turn.
+export interface Chat {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  messages: Anthropic.Beta.BetaMessageParam[];
+}
+
 export const store = {
   getTokens: () => readJson<Tokens>("tokens.json"),
   saveTokens: (t: Tokens) => writeJson("tokens.json", t),
@@ -56,6 +67,21 @@ export const store = {
   saveSnapshot: (s: WhoopSnapshot) => writeJson("whoop.json", s),
   getReport: (date: string) => readJson<SavedReport>(`reports/${date}.json`),
   saveReport: (r: SavedReport) => writeJson(`reports/${r.date}.json`, r),
+  getChat: (id: string) => readJson<Chat>(`chats/${id}.json`),
+  saveChat: (c: Chat) => writeJson(`chats/${c.id}.json`, c),
+  async listChats(): Promise<Omit<Chat, "messages">[]> {
+    let files: string[] = [];
+    try {
+      files = (await readdir(`${DATA_DIR}/chats`)).filter((f) => f.endsWith(".json"));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+    }
+    const chats = await Promise.all(files.map((f) => readJson<Chat>(`chats/${f}`)));
+    return chats
+      .filter((c): c is Chat => c !== null)
+      .map(({ messages: _messages, ...meta }) => meta)
+      .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  },
   async listReportDates(): Promise<string[]> {
     try {
       const files = await readdir(`${DATA_DIR}/reports`);

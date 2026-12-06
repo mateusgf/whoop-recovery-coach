@@ -114,8 +114,8 @@ export function Dashboard({ initialNotice, initialError }: { initialNotice?: str
     <Box as="main" maxWidth={1000} marginX="auto" paddingX="md" paddingY="lg">
       <Stack gap="md">
         <Stack direction={{ base: "column", md: "row" }} gap="sm" align="center" justify="between">
-          <Text as="h1" size="xl" weight="bold">
-            Recovery Coach
+          <Text as="h1" size="lg" weight="semibold">
+            Today&apos;s readiness
           </Text>
           <Stack direction="row" gap="sm" align="center" wrap>
             {dates.length > 0 && (

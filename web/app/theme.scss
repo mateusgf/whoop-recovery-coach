@@ -4,3 +4,13 @@
   $fui-brand: #2a78d6,
   $fui-neutral: "stone"
 );
+
+:root[data-theme="dark"] {
+  --fui-bg-primary: #222222;
+  --fui-body-bg: #222222;
+  --fui-bg-secondary: #272727;
+  --fui-main-bg: #272727;
+  --fui-bg-subtle: #2a2a2a;
+  --fui-bg-tertiary: #333333;
+  --fui-bg-elevated: #373737;
+}

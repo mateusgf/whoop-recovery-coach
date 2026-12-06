@@ -3,6 +3,7 @@ import Fastify from "fastify";
 import { CoachError } from "./coach/readiness.js";
 import { config } from "./config.js";
 import { authRoutes } from "./routes/auth.js";
+import { chatRoutes } from "./routes/chat.js";
 import { readinessRoutes } from "./routes/readiness.js";
 import { syncRoutes } from "./routes/sync.js";
 
@@ -23,5 +24,6 @@ app.get("/health", async () => ({ status: "ok" }));
 await app.register(authRoutes);
 await app.register(syncRoutes);
 await app.register(readinessRoutes);
+await app.register(chatRoutes);
 
 await app.listen({ port: config.PORT });

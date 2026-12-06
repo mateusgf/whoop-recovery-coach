@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "@fragments-sdk/ui/styles"; // component styles
 import "./theme.scss"; // design tokens (--fui-*), derived from our seed values
 import "./globals.css";
+import { AppHeader } from "@/components/AppHeader";
 import { Providers } from "@/components/Providers";
 
 export const metadata: Metadata = {
@@ -15,7 +16,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // suppressHydrationWarning: the theme provider also manages this attribute in the browser.
     <html lang="en" data-theme="dark" suppressHydrationWarning>
       <body>
-        <Providers>{children}</Providers>
+        <Providers>
+          <AppHeader />
+          {children}
+        </Providers>
       </body>
     </html>
   );

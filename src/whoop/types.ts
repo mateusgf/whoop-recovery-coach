@@ -29,6 +29,7 @@ export interface WhoopSleep {
   cycle_id: number;
   start: string;
   end: string;
+  timezone_offset?: string; // e.g. "+03:00"
   nap: boolean;
   score_state: ScoreState;
   score?: {
@@ -71,6 +72,7 @@ export interface WhoopWorkout {
   id: string;
   start: string;
   end: string;
+  timezone_offset?: string;
   sport_name?: string;
   score_state: ScoreState;
   score?: {

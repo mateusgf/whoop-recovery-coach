@@ -1,0 +1,41 @@
+/* Page layout only; everything inside uses Fragments components and tokens. */
+.layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  height: calc(100dvh - 56px); /* viewport minus the sticky header */
+}
+
+.sidebar {
+  display: none;
+  overflow: auto;
+  padding: var(--fui-space-2);
+  border-right: 1px solid var(--fui-border-default);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-width: 860px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.conversation {
+  flex: 1;
+  min-height: 0;
+}
+
+.composer {
+  padding: var(--fui-space-2);
+  border-top: 1px solid var(--fui-border-default);
+}
+
+@media (min-width: 768px) {
+  .layout {
+    grid-template-columns: 240px 1fr;
+  }
+  .sidebar {
+    display: block;
+  }
+}
