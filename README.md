@@ -5,6 +5,7 @@ A personal coach for your [Whoop](https://www.whoop.com) data, built to learn th
 
 - write a **daily readiness report**: a structured report that can stream live to the dashboard
 - answer questions in a **coach chat**: an agent that calls tools to look up your data before it answers
+- serve the same tools over **MCP**, so Claude Desktop or Claude Code can query personal Whoop data directly
 
 It's two apps: a Fastify API that talks to Whoop and Claude, and a Next.js dashboard.
 It runs locally for a single user.
@@ -56,6 +57,57 @@ port 3001. The paths below are Fastify's. Through the dashboard, put `/api` in f
 | `GET /chats` · `GET /chats/:id` | Coach conversations · one conversation as a display transcript |
 | `POST /chats/messages` | `{ chat_id?, text }` → streamed reply (SSE): `chat`, `thinking`, `text`, `tool_start`, `tool_end`, `done`, `error` |
 
+## MCP server
+
+`src/mcp/server.ts` exposes the coach's tools to any MCP client over stdio. It reuses the same tool
+definitions as the chat (`src/coach/tools.ts`), and only the wrapping differs:
+
+| | Coach chat | MCP server |
+|---|---|---|
+| Adapter | `coach/chat.ts`: `betaZodTool` → Tool Runner | `mcp/server.ts`: `registerTool` (`@modelcontextprotocol/server` v2) |
+| Who runs the model | This app, with `ANTHROPIC_API_KEY` | The MCP client (Claude Desktop / Claude Code) |
+| Where the tools run | Inside the Fastify process | In a child process the client starts |
+
+It offers:
+- **Tools**: `get_data_overview`, `get_daily_metrics`, `get_sleep_details`, `get_workouts`,
+  `compare_to_baseline` and `get_readiness_report`, all read-only
+- **Resource**: `whoop://daily-metrics`, every synced day as JSON
+- **Prompt**: `weekly_review`, with an optional `focus`
+
+The server reads the same `data/` files as the API and needs no API key. To refresh its data, press
+**Sync Whoop** in the dashboard.
+
+**Try without Claude.** This runs a small MCP client (`src/mcp/try-client.ts`) that starts the
+server, lists what it offers and calls a few tools:
+
+```bash
+npm run mcp:try
+```
+
+**Add it to Claude Code.** Use absolute paths, because the client starts the server outside this folder
+and without nvm:
+
+```bash
+claude mcp add recovery-coach -- "$(nvm which 26.7.0)" "$PWD/node_modules/tsx/dist/cli.mjs" "$PWD/src/mcp/server.ts"
+```
+
+**Add it to Claude Desktop.** Put this in `~/Library/Application Support/Claude/claude_desktop_config.json`,
+then restart Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "recovery-coach": {
+      "command": "/absolute/path/to/node",
+      "args": ["/absolute/path/to/recovery-coach/node_modules/tsx/dist/cli.mjs", "/absolute/path/to/recovery-coach/src/mcp/server.ts"]
+    }
+  }
+}
+```
+
+Get the Node path from `nvm which 26.7.0`. Then ask Claude something like "how did my recovery trend this
+month?", or pick the `weekly_review` prompt.
+
 ## Data and security
 
 Everything is stored as JSON in `data/`:
@@ -81,9 +133,11 @@ src/
   whoop/types.ts       Whoop record shapes
   coach/metrics.ts     raw records → daily rows + baseline mean/SD (math in code, not in the LLM)
   coach/readiness.ts   ← daily report: one structured Claude call
-  coach/chat.ts        ← coach chat: agent loop with the Tool Runner
-  coach/tools.ts       tools the coach can call (daily metrics, sleep, workouts, baseline z-scores, reports)
+  coach/chat.ts        ← coach chat: agent loop with the Tool Runner (adapts the tools for Claude)
+  coach/tools.ts       the coach's tools, SDK-neutral: shared by the chat and the MCP server
   coach/transcript.ts  raw API history → chat display transcript
+  mcp/server.ts        ← MCP server (stdio): the same tools + a resource and a prompt
+  mcp/try-client.ts    minimal MCP client that starts the server and calls it (npm run mcp:try)
   routes/              /auth/whoop, /sync, /days, /readiness, /reports, /chats
 web/                   Next.js 16 dashboard using Fragments UI (@fragments-sdk/ui) + recharts
   app/page.tsx           dashboard page (today's report + trend charts)
@@ -124,6 +178,7 @@ Both calls use `claude-opus-5-5`.
 | Server-side fallbacks | `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`) |
 | Stop reasons | `refusal` / `max_tokens` checked before reading output |
 | Typed errors | `Anthropic.RateLimitError` etc. in `server.ts` |
+| MCP | The same tools served over stdio with `@modelcontextprotocol/server`, plus a resource and a prompt |
 
 ## Roadmap
 
@@ -135,4 +190,5 @@ Both calls use `claude-opus-5-5`.
 - **Webhooks**: Whoop pings `/webhooks/whoop` when new sleep is scored → auto-generate the report
 - **Batches**: weekly summaries at 50% cost
 - **Evals**: fixed scenarios to catch regressions when you change the prompt
+- **MCP connector**: let the chat call remote MCP servers through the Messages API (`mcp_servers`)
 - **Agent SDK**: a command-line version of the coach

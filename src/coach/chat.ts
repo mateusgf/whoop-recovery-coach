@@ -2,10 +2,10 @@
 // The SDK's Tool Runner does the loop: call Claude → run the tools it asked for →
 // send the results back → repeat until Claude answers without calling a tool.
 import Anthropic from "@anthropic-ai/sdk";
+import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import "../config.js"; // loads .env before the client is constructed
-import { store } from "../store.js";
 import { CoachError, MODEL } from "./readiness.js";
-import { makeCoachTools, type ToolHooks } from "./tools.js";
+import { coachTools, loadCoachData, type CoachData } from "./tools.js";
 
 const client = new Anthropic();
 
@@ -25,6 +25,34 @@ How to work:
 
 Stay within wellness and training guidance. Do not diagnose medical conditions; if something looks
 unusual and persistent, suggest talking to a healthcare professional.`;
+
+/** Called around every tool execution, so the route can show tool activity in the UI. */
+export interface ToolHooks {
+  onToolStart: (id: string, name: string, input: unknown) => void;
+  onToolEnd: (id: string, name: string, summary: string) => void;
+}
+
+/**
+ * Adapts the shared coach tools (tools.ts) for the Claude API: betaZodTool turns each Zod schema
+ * into the tool's JSON Schema and gives the Tool Runner a run() to call. mcp/server.ts does the
+ * same job for MCP.
+ */
+function toClaudeTools(data: CoachData, hooks: ToolHooks) {
+  return coachTools.map((def) =>
+    betaZodTool({
+      name: def.name,
+      description: def.description,
+      inputSchema: def.inputSchema,
+      run: async (input, context) => {
+        const id = context?.toolUse.id ?? def.name;
+        hooks.onToolStart(id, def.name, input);
+        const { result, summary } = await def.run(input, data);
+        hooks.onToolEnd(id, def.name, summary);
+        return JSON.stringify(result);
+      },
+    }),
+  );
+}
 
 export interface ChatHandlers extends ToolHooks {
   onText: (delta: string) => void;
@@ -49,8 +77,7 @@ export async function runChatTurn(
   handlers: ChatHandlers,
   signal?: AbortSignal,
 ): Promise<ChatTurnResult> {
-  const snapshot = await store.getSnapshot();
-  const tools = makeCoachTools(snapshot, handlers);
+  const tools = toClaudeTools(await loadCoachData(), handlers);
 
   const runner = client.beta.messages.toolRunner(
     {
