@@ -140,6 +140,8 @@ src/
   coach/memory.ts      the memory tool's backend: files in data/memory, size-capped
   coach/tools.ts       the coach's tools, SDK-neutral: shared by the chat and the MCP server
   coach/transcript.ts  raw API history → chat display transcript
+  coach/*.test.ts      unit tests, next to the code they test
+  test/fixtures.ts     invented Whoop data for the tests
   mcp/server.ts        ← MCP server (stdio): the same tools + a resource and a prompt
   mcp/try-client.ts    minimal MCP client that starts the server and calls it (npm run mcp:try)
   routes/              /auth/whoop, /sync, /days, /readiness, /reports, /chats
@@ -158,9 +160,16 @@ web/                   Next.js 16 dashboard using Fragments UI (@fragments-sdk/u
 ## Development
 
 ```bash
+npm test                                   # API unit tests
 npm run typecheck                          # API
 cd web && npm run typecheck && npm run lint  # dashboard
 ```
+
+Unit tests use Node's built-in test runner (`node:test`) through tsx, so there's no test framework
+to install. They sit next to the code they test (`metrics.ts` → `metrics.test.ts`) and run on invented
+data from `src/test/fixtures.ts`, never your real `data/`. They cover the metrics maths, the coach
+tools, the chat transcript and the memory tool's path and size checks. They never call Claude or
+Whoop: checking the quality of Claude's answers is a job for evals (see the roadmap).
 
 ## Claude SDK features used so far
 

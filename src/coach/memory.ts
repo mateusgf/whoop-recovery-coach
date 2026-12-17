@@ -17,10 +17,6 @@ const MAX_WRITE_CHARS = 4000;
 
 type Command = Anthropic.Beta.BetaMemoryTool20250818Command;
 
-// init() creates the folder (owner-only permissions) once; later calls reuse it.
-let backend: Promise<BetaLocalFilesystemMemoryTool> | undefined;
-const getBackend = () => (backend ??= BetaLocalFilesystemMemoryTool.init(MEMORY_DIR));
-
 function checkSize(command: Command) {
   const text =
     command.command === "create" ? command.file_text
@@ -44,9 +40,13 @@ function describe(command: Command): string {
   }
 }
 
-/** The memory tool for the Tool Runner, reporting each command through the same hooks as the data tools. */
-export async function createMemoryTool(hooks: ToolHooks) {
-  const fs = await getBackend();
+/**
+ * The memory tool for the Tool Runner, reporting each command through the same hooks as the data tools.
+ * `dir` is only overridden by tests, so they use a temporary folder instead of data/memory.
+ */
+export async function createMemoryTool(hooks: ToolHooks, dir = MEMORY_DIR) {
+  // init() creates <dir>/memories with owner-only permissions (a no-op if it already exists).
+  const fs = await BetaLocalFilesystemMemoryTool.init(dir);
   const tool = betaMemoryTool(fs);
   return {
     ...tool,
