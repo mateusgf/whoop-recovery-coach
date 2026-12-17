@@ -5,6 +5,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import "../config.js"; // loads .env before the client is constructed
 import { CoachError, MODEL } from "./readiness.js";
+import { createMemoryTool } from "./memory.js";
 import { coachTools, loadCoachData, type CoachData } from "./tools.js";
 
 const client = new Anthropic();
@@ -22,6 +23,15 @@ How to work:
   comparing several days.
 - If the data can't answer the question (e.g. it doesn't record alcohol or stress), say so and say
   what would help.
+
+Memory: you have a memory tool that keeps files between conversations.
+- At the start of a conversation, view /memories to recall what you know about the person.
+- Save things that will matter in later conversations: goals and events (with dates), injuries or
+  illness, training plans, preferences about how you answer, and whether past advice worked.
+- Don't save numbers you can fetch from the data tools, or small talk.
+- Keep it short and organised: a few topic files (e.g. profile.md, goals.md), updated in place
+  with dated entries. Remove things that are no longer true.
+- Never store passwords, tokens or other secrets.
 
 Stay within wellness and training guidance. Do not diagnose medical conditions; if something looks
 unusual and persistent, suggest talking to a healthcare professional.`;
@@ -77,7 +87,7 @@ export async function runChatTurn(
   handlers: ChatHandlers,
   signal?: AbortSignal,
 ): Promise<ChatTurnResult> {
-  const tools = toClaudeTools(await loadCoachData(), handlers);
+  const tools = [...toClaudeTools(await loadCoachData(), handlers), await createMemoryTool(handlers)];
 
   const runner = client.beta.messages.toolRunner(
     {

@@ -15,7 +15,21 @@ function label(tool: ToolCallView): string {
     case "get_workouts": return `Workouts ${i.start_date} → ${i.end_date}`;
     case "compare_to_baseline": return `Compared ${i.date} to ${i.baseline_days}-day baseline`;
     case "get_readiness_report": return `Readiness report for ${i.date}`;
+    case "memory": return memoryLabel(i);
     default: return tool.name;
+  }
+}
+
+// The memory tool's input is a file command (src/coach/memory.ts).
+function memoryLabel(i: Input): string {
+  switch (i.command) {
+    case "view": return `Checked memory ${i.path}`;
+    case "create": return `Remembered ${i.path}`;
+    case "str_replace":
+    case "insert": return `Updated memory ${i.path}`;
+    case "delete": return `Forgot ${i.path}`;
+    case "rename": return `Renamed memory ${i.old_path} → ${i.new_path}`;
+    default: return "Memory";
   }
 }
 

@@ -4,7 +4,8 @@ A personal coach for your [Whoop](https://www.whoop.com) data, built to learn th
 (`@anthropic-ai/sdk`). It syncs your recovery, sleep, strain and workouts, then uses Claude to:
 
 - write a **daily readiness report**: a structured report that can stream live to the dashboard
-- answer questions in a **coach chat**: an agent that calls tools to look up your data before it answers
+- answer questions in a **coach chat**: an agent that calls tools to look up the data before it answers,
+  and remembers the goals and context between chats
 - serve the same tools over **MCP**, so Claude Desktop or Claude Code can query personal Whoop data directly
 
 It's two apps: a Fastify API that talks to Whoop and Claude, and a Next.js dashboard.
@@ -115,6 +116,8 @@ Everything is stored as JSON in `data/`:
 - synced records: `whoop.json`
 - reports: `reports/YYYY-MM-DD.json`
 - chats: `chats/<id>.json`
+- coach memory: `memory/memories/*.md`, notes Claude writes about the user (goals, injuries, preferences).
+  They are plain Markdown, so it can be read, edited or deleted. Delete the folder to reset the coach.
 
 `data/` and `.env` are in `.gitignore`. Never commit them.
 
@@ -134,6 +137,7 @@ src/
   coach/metrics.ts     raw records → daily rows + baseline mean/SD (math in code, not in the LLM)
   coach/readiness.ts   ← daily report: one structured Claude call
   coach/chat.ts        ← coach chat: agent loop with the Tool Runner (adapts the tools for Claude)
+  coach/memory.ts      the memory tool's backend: files in data/memory, size-capped
   coach/tools.ts       the coach's tools, SDK-neutral: shared by the chat and the MCP server
   coach/transcript.ts  raw API history → chat display transcript
   mcp/server.ts        ← MCP server (stdio): the same tools + a resource and a prompt
@@ -178,11 +182,11 @@ Both calls use `claude-opus-5-5`.
 | Server-side fallbacks | `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`) |
 | Stop reasons | `refusal` / `max_tokens` checked before reading output |
 | Typed errors | `Anthropic.RateLimitError` etc. in `server.ts` |
+| Memory tool | `memory_20250818` via `betaMemoryTool` + the SDK's `BetaLocalFilesystemMemoryTool`, which keeps paths inside `data/memory` |
 | MCP | The same tools served over stdio with `@modelcontextprotocol/server`, plus a resource and a prompt |
 
 ## Roadmap
 
-- **Coach memory**: the memory tool, so goals and context ("marathon in March") persist across chats
 - **Long chats**: compaction / context editing when a conversation grows
 - **Code execution**: correlations and charts computed in a sandbox
 - **Files API + PDFs**: ask the coach about lab results or a training plan
