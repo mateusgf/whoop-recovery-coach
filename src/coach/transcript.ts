@@ -16,6 +16,8 @@ export function toTranscript(messages: Anthropic.Beta.BetaMessageParam[]): Trans
   const items: TranscriptItem[] = [];
 
   for (const m of messages) {
+    // System messages (e.g. today's date) are notes from the app to Claude, not part of the chat.
+    if (m.role === "system") continue;
     const blocks = typeof m.content === "string" ? [{ type: "text" as const, text: m.content }] : m.content;
 
     if (m.role === "user") {

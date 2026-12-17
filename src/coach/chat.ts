@@ -6,7 +6,7 @@ import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import "../config.js"; // loads .env before the client is constructed
 import { CoachError, MODEL } from "./readiness.js";
 import { createMemoryTool } from "./memory.js";
-import { coachTools, loadCoachData, type CoachData } from "./tools.js";
+import { coachTools, loadCoachData, localDate, type CoachData } from "./tools.js";
 
 const client = new Anthropic();
 
@@ -28,6 +28,9 @@ Memory: you have a memory tool that keeps files between conversations.
 - At the start of a conversation, view /memories to recall what you know about the person.
 - Save things that will matter in later conversations: goals and events (with dates), injuries or
   illness, training plans, preferences about how you answer, and whether past advice worked.
+- Start each entry with the date it was noted (today's date is given after each user message).
+- Save a preference only if the person says it applies generally. A one-off request ("answer in
+  two sentences") is about that question, not a lasting preference.
 - Don't save numbers you can fetch from the data tools, or small talk.
 - Keep it short and organised: a few topic files (e.g. profile.md, goals.md), updated in place
   with dated entries. Remove things that are no longer true.
@@ -62,6 +65,11 @@ function toClaudeTools(data: CoachData, hooks: ToolHooks) {
       },
     }),
   );
+}
+
+function todayNote(now = new Date()): string {
+  const weekday = now.toLocaleDateString("en-GB", { weekday: "long" });
+  return `Today is ${weekday} ${localDate(now)}.`;
 }
 
 export interface ChatHandlers extends ToolHooks {
@@ -102,7 +110,9 @@ export async function runChatTurn(
       cache_control: { type: "ephemeral" },
       system: COACH_PROMPT,
       tools,
-      messages: [...history, { role: "user", content: userText }],
+      // The date goes in a mid-conversation system message, not in the system prompt (which would
+      // break the cache every day) or in the user's text (which the transcript shows).
+      messages: [...history, { role: "user", content: userText }, { role: "system", content: todayNote() }],
       max_iterations: 10, // safety cap on tool rounds per user turn
       stream: true,
     },
