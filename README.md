@@ -171,6 +171,9 @@ data from `src/test/fixtures.ts`, never your real `data/`. They cover the metric
 tools, the chat transcript and the memory tool's path and size checks. They never call Claude or
 Whoop: checking the quality of Claude's answers is a job for evals (see the roadmap).
 
+GitHub Actions (`.github/workflows/ci.yml`) runs all of the above on every pull request and again on
+`main` after a merge.
+
 ## Claude SDK features used so far
 
 Both calls use `claude-opus-5-5`.
