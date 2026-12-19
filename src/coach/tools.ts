@@ -43,6 +43,14 @@ export interface CoachTool<S extends z.ZodObject = z.ZodObject> {
 // Keeps each tool's `input` typed from its own schema, then widens it for the shared list.
 const tool = <S extends z.ZodObject>(def: CoachTool<S>) => def as unknown as CoachTool<any>;
 
+/**
+ * Today's date (YYYY-MM-DD) in the machine's time zone, not UTC. In Spain (UTC+1, UTC+2 in summer)
+ * UTC is still on yesterday until 01:00 (02:00 in summer), so toISOString() alone gives the wrong day.
+ */
+export function localDate(now = new Date()): string {
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
 const inRange = (rows: DayRow[], start: string, end: string) => rows.filter((r) => r.date >= start && r.date <= end);
 
 export const coachTools = [
@@ -55,7 +63,7 @@ export const coachTools = [
     inputSchema: z.object({}),
     run: async (_input, { snapshot, rows }) => {
       const result = {
-        today: new Date().toISOString().slice(0, 10),
+        today: localDate(),
         first_date: rows[0]?.date ?? null,
         last_date: rows.at(-1)?.date ?? null,
         days_with_data: rows.length,

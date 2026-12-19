@@ -48,16 +48,24 @@ export function exchangeCode(code: string): Promise<Tokens> {
   });
 }
 
+// Whoop refresh tokens are single-use, so parallel callers (e.g. /sync's Promise.all) must share
+// one in-flight refresh; otherwise the losers send an already-rotated token and get a 400.
+let refreshing: Promise<Tokens> | null = null;
+
 /** Returns a valid access token, refreshing it if it expires within a minute. */
 export async function getAccessToken(): Promise<string> {
+  if (refreshing) return (await refreshing).access_token;
+
   const tokens = await store.getTokens();
   if (!tokens) throw new Error("Not connected to Whoop — visit /auth/whoop first");
   if (tokens.expires_at - Date.now() > 60_000) return tokens.access_token;
 
-  const refreshed = await requestToken({
+  refreshing ??= requestToken({
     grant_type: "refresh_token",
     refresh_token: tokens.refresh_token,
     scope: "offline",
+  }).finally(() => {
+    refreshing = null;
   });
-  return refreshed.access_token;
+  return (await refreshing).access_token;
 }
